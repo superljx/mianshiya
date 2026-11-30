@@ -178,6 +178,7 @@ public class UserController {
 
         User user = new User();
         BeanUtils.copyProperties(userAddRequest, user);
+        userService.validUserProfile(user);
         // 默认密码 12345678
         String defaultPassword = "12345678";
         String encryptPassword = DigestUtils.md5DigestAsHex((SALT + defaultPassword).getBytes());
@@ -224,6 +225,7 @@ public class UserController {
         }
         User user = new User();
         BeanUtils.copyProperties(userUpdateRequest, user);
+        userService.validUserProfile(user);
         if (StringUtils.isBlank(user.getUserRole())) {
             user.setUserRole(null);
         }
@@ -325,6 +327,7 @@ public class UserController {
         User loginUser = userService.getLoginUser(request);
         User user = new User();
         BeanUtils.copyProperties(userUpdateMyRequest, user);
+        userService.validUserProfile(user);
         user.setId(loginUser.getId());
         boolean result = userService.updateById(user);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);

@@ -1,6 +1,8 @@
 package com.ljx.mianshiya.model.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
@@ -15,6 +17,12 @@ import lombok.Data;
 @TableName(value ="user")
 @Data
 public class User implements Serializable {
+    /**
+     * 保持与已有 Redis Session 中的用户对象兼容，新增可选字段时不要修改此值。
+     */
+    @TableField(exist = false)
+    private static final long serialVersionUID = 6805105761312683391L;
+
     /**
      * id
      */
@@ -55,6 +63,36 @@ public class User implements Serializable {
      * 用户简介
      */
     private String userProfile;
+
+    /**
+     * 手机号
+     */
+    @TableField(updateStrategy = FieldStrategy.NOT_NULL)
+    private String phoneNumber;
+
+    /**
+     * 邮箱
+     */
+    @TableField(updateStrategy = FieldStrategy.NOT_NULL)
+    private String email;
+
+    /**
+     * 年级
+     */
+    @TableField(updateStrategy = FieldStrategy.NOT_NULL)
+    private String grade;
+
+    /**
+     * 工作经验
+     */
+    @TableField(updateStrategy = FieldStrategy.NOT_NULL)
+    private String workExperience;
+
+    /**
+     * 擅长方向
+     */
+    @TableField(updateStrategy = FieldStrategy.NOT_NULL)
+    private String expertiseDirection;
 
     /**
      * 用户角色：user/admin/ban

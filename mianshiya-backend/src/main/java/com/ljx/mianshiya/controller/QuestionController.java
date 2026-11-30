@@ -9,6 +9,7 @@ import com.alibaba.csp.sentinel.SphU;
 import com.alibaba.csp.sentinel.Tracer;
 import com.alibaba.csp.sentinel.slots.block.BlockException;
 import com.alibaba.csp.sentinel.slots.block.degrade.DegradeException;
+import com.alibaba.nacos.api.config.annotation.NacosValue;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -202,17 +203,20 @@ public class QuestionController {
      *
      * @param loginUserId
      */
+    // 调用多少次时告警
+    @NacosValue(value = "${warn.count:30}", autoRefreshed = true)
+    private Integer warnCount;
+
+    @NacosValue(value = "${ban.count:60}", autoRefreshed = true)
+    private Integer banCount;
+
     private void crawlerDetect(long loginUserId) {
-        // 调用多少次时告警
-        final int WARN_COUNT = 30;
-        // 超过多少次封号
-        final int BAN_COUNT = 60;
         // 拼接访问 key
         String key = String.format("user:access:%s", loginUserId);
         // 一分钟内访问次数，180 秒过期
         long count = counterManager.incrAndGetCounter(key, 1, TimeUnit.MINUTES, 180);
         // 是否封号
-        if (count > BAN_COUNT) {
+        if (count > banCount) {
             // 踢下线
             StpUtil.kickout(loginUserId);
             // 永久封号
@@ -225,7 +229,7 @@ public class QuestionController {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "访问太频繁，已被封号");
         }
         // 是否告警
-        if (count == WARN_COUNT) {
+        if (count == warnCount) {
             // todo 可以改为向管理员发送邮件通知
             throw new BusinessException(110, "警告访问太频繁");
         }

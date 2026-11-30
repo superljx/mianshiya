@@ -166,6 +166,11 @@ declare namespace API {
   };
 
   type LoginUserVO = {
+    phoneNumber?: string | null;
+    email?: string | null;
+    grade?: string | null;
+    workExperience?: string | null;
+    expertiseDirection?: string | null;
     createTime?: string;
     id?: number;
     updateTime?: string;
@@ -564,6 +569,11 @@ declare namespace API {
   };
 
   type User = {
+    phoneNumber?: string | null;
+    email?: string | null;
+    grade?: string | null;
+    workExperience?: string | null;
+    expertiseDirection?: string | null;
     createTime?: string;
     editTime?: string;
     id?: number;
@@ -580,6 +590,11 @@ declare namespace API {
   };
 
   type UserAddRequest = {
+    phoneNumber?: string | null;
+    email?: string | null;
+    grade?: string | null;
+    workExperience?: string | null;
+    expertiseDirection?: string | null;
     userAccount?: string;
     userAvatar?: string;
     userName?: string;
@@ -616,12 +631,22 @@ declare namespace API {
   };
 
   type UserUpdateMyRequest = {
+    phoneNumber?: string | null;
+    email?: string | null;
+    grade?: string | null;
+    workExperience?: string | null;
+    expertiseDirection?: string | null;
     userAvatar?: string;
     userName?: string;
     userProfile?: string;
   };
 
   type UserUpdateRequest = {
+    phoneNumber?: string | null;
+    email?: string | null;
+    grade?: string | null;
+    workExperience?: string | null;
+    expertiseDirection?: string | null;
     id?: number;
     userAvatar?: string;
     userName?: string;
@@ -630,6 +655,9 @@ declare namespace API {
   };
 
   type UserVO = {
+    grade?: string | null;
+    workExperience?: string | null;
+    expertiseDirection?: string | null;
     createTime?: string;
     id?: number;
     userAvatar?: string;

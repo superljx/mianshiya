@@ -57,6 +57,24 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     private RedissonClient redissonClient;
 
     @Override
+    public void validUserProfile(User user) {
+        String phoneNumber = user.getPhoneNumber();
+        ThrowUtils.throwIf(phoneNumber != null && (phoneNumber.length() > 20
+                || (!phoneNumber.isEmpty() && !phoneNumber.matches("^\\+?[0-9]{6,20}$"))),
+                ErrorCode.PARAMS_ERROR, "手机号格式错误，长度不能超过20个字符");
+        String email = user.getEmail();
+        ThrowUtils.throwIf(email != null && (email.length() > 256
+                || (!email.isEmpty() && !email.matches("^[^\\s@]+@[^\\s@.]+(?:\\.[^\\s@.]+)+$"))),
+                ErrorCode.PARAMS_ERROR, "邮箱格式错误，长度不能超过256个字符");
+        ThrowUtils.throwIf(user.getGrade() != null && user.getGrade().length() > 50,
+                ErrorCode.PARAMS_ERROR, "年级不能超过50个字符");
+        ThrowUtils.throwIf(user.getWorkExperience() != null && user.getWorkExperience().length() > 512,
+                ErrorCode.PARAMS_ERROR, "工作经验不能超过512个字符");
+        ThrowUtils.throwIf(user.getExpertiseDirection() != null && user.getExpertiseDirection().length() > 512,
+                ErrorCode.PARAMS_ERROR, "擅长方向不能超过512个字符");
+    }
+
+    @Override
     public long userRegister(String userAccount, String userPassword, String checkPassword) {
         // 1. 校验
         if (StringUtils.isAnyBlank(userAccount, userPassword, checkPassword)) {

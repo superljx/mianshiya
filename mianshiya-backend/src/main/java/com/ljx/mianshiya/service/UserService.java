@@ -20,6 +20,13 @@ import me.chanjar.weixin.common.bean.WxOAuth2UserInfo;
 public interface UserService extends IService<User> {
 
     /**
+     * 校验可选用户资料，null 表示未提供，空字符串允许清空
+     *
+     * @param user 用户资料
+     */
+    void validUserProfile(User user);
+
+    /**
      * 用户注册
      *
      * @param userAccount   用户账户

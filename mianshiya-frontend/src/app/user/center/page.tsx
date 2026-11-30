@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Avatar, Button, Card, Col, Result, Row, Spin, Typography } from "antd";
-import { UserOutlined } from "@ant-design/icons";
+import { Button, Card, Col, Result, Row, Spin } from "antd";
+import ProfileCard from "./components/ProfileCard";
 import { useAppSelector } from "@/store/hooks";
 import CalendarChart from "./components/CalendarChart";
 
@@ -21,11 +21,7 @@ export default function UserCenterPage() {
     <h1 className="page-title">个人中心</h1>
     <Row gutter={[24, 24]} align="top">
       <Col xs={24} md={6}>
-        <Card style={{ textAlign: "center" }}>
-          <Avatar size={80} src={loginUser.userAvatar || undefined} icon={<UserOutlined />} />
-          <Typography.Title level={4}>{loginUser.userName || "用户"}</Typography.Title>
-          <Typography.Paragraph type="secondary" style={{ overflowWrap: "anywhere" }}>{loginUser.userProfile || "这个人很忙，还没有填写个人简介。"}</Typography.Paragraph>
-        </Card>
+        <ProfileCard key={String(loginUser.id)} />
       </Col>
       <Col xs={24} md={18} style={{ minWidth: 0 }}>
         <Card tabList={[{ key: "record", label: "刷题记录" }]} activeTabKey="record">

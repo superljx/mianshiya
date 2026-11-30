@@ -13,6 +13,11 @@
             <result property="userName" column="userName" />
             <result property="userAvatar" column="userAvatar" />
             <result property="userProfile" column="userProfile" />
+            <result property="phoneNumber" column="phoneNumber" />
+            <result property="email" column="email" />
+            <result property="grade" column="grade" />
+            <result property="workExperience" column="workExperience" />
+            <result property="expertiseDirection" column="expertiseDirection" />
             <result property="userRole" column="userRole" />
             <result property="editTime" column="editTime" />
             <result property="createTime" column="createTime" />
@@ -22,7 +27,8 @@
 
     <sql id="Base_Column_List">
         id,userAccount,userPassword,unionId,mpOpenId,userName,
-        userAvatar,userProfile,userRole,editTime,createTime,
+        userAvatar,userProfile,phoneNumber,email,grade,workExperience,expertiseDirection,
+        userRole,editTime,createTime,
         updateTime,isDelete
     </sql>
 </mapper>
