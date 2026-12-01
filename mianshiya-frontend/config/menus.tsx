@@ -12,6 +12,7 @@ export const menus: MenuDataItem[] = [
       { path: "/admin/user", name: "用户管理", access: ACCESS_ENUM.ADMIN },
       { path: "/admin/bank", name: "题库管理", access: ACCESS_ENUM.ADMIN },
       { path: "/admin/question", name: "题目管理", access: ACCESS_ENUM.ADMIN },
+      { path: "/admin/ai", name: "AI 生成管理", access: ACCESS_ENUM.ADMIN },
     ],
   },
 ];

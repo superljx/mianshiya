@@ -145,13 +145,7 @@ public class QuestionBankController {
         ThrowUtils.throwIf(id == null || id <= 0, ErrorCode.PARAMS_ERROR);
 
         String key = "bank_detail_" + id;
-        // 如果是热点 key 直接返回
-        if (JdHotKeyStore.isHotKey(key)) {
-            Object cachedQuestionBankVO = JdHotKeyStore.get(key);
-            if (cachedQuestionBankVO != null) {
-                return ResultUtils.success((QuestionBankVO) cachedQuestionBankVO);
-            }
-        }
+        // 题库缓存可能含撤审前的题目页，公开读取始终重新查询审核状态。
 
         // 查询数据库
         QuestionBank questionBank = questionBankService.getById(id);
@@ -170,7 +164,7 @@ public class QuestionBankController {
             questionQueryRequest.setSortField(questionBankQueryRequest.getSortField());
             questionQueryRequest.setSortOrder(questionBankQueryRequest.getSortOrder());
             questionQueryRequest.setQuestionBankId(id);
-            Page<Question> questionPage = questionService.listQuestionByPage(questionQueryRequest);
+            Page<Question> questionPage = questionService.listPublicQuestionByPage(questionQueryRequest);
             questionBankVO.setQuestionPage(questionPage);
         }
 

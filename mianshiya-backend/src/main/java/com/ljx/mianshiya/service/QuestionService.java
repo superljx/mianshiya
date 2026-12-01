@@ -57,6 +57,8 @@ public interface QuestionService extends IService<Question> {
      */
     Page<Question> listQuestionByPage(QuestionQueryRequest questionQueryRequest);
 
+    Page<Question> listPublicQuestionByPage(QuestionQueryRequest questionQueryRequest);
+
     /**
      * 从 ES 查询题目
      * @param questionQueryRequest

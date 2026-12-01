@@ -63,4 +63,21 @@ public class Question {
      * 是否删除
      */
     private Integer isDelete;
+
+    @com.baomidou.mybatisplus.annotation.TableField("sourceType")
+    private String sourceType;
+    @com.baomidou.mybatisplus.annotation.TableField("generationItemId")
+    private Long generationItemId;
+    @com.baomidou.mybatisplus.annotation.TableField("reviewStatus")
+    private String reviewStatus;
+    @com.baomidou.mybatisplus.annotation.TableField("contentVersion")
+    private Long contentVersion;
+    @com.baomidou.mybatisplus.annotation.TableField("contentFingerprint")
+    private String contentFingerprint;
+    @com.baomidou.mybatisplus.annotation.TableField("reviewedBy")
+    private Long reviewedBy;
+    @com.baomidou.mybatisplus.annotation.TableField("reviewedAt")
+    private Date reviewedAt;
+    @com.baomidou.mybatisplus.annotation.TableField("reviewComment")
+    private String reviewComment;
 }

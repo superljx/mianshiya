@@ -40,6 +40,15 @@ public class QuestionBankQuestionController {
     @Resource
     private UserService userService;
 
+    @Resource
+    private com.ljx.mianshiya.service.QuestionService questionService;
+
+    private void requirePublicQuestion(Long id) {
+        com.ljx.mianshiya.model.entity.Question question = questionService.getById(id);
+        ThrowUtils.throwIf(question == null || !"APPROVED".equals(question.getReviewStatus()),
+                ErrorCode.NOT_FOUND_ERROR);
+    }
+
     // region 增删改查
 
     /**
@@ -131,6 +140,7 @@ public class QuestionBankQuestionController {
         // 查询数据库
         QuestionBankQuestion questionBankquestion = questionBankQuestionService.getById(id);
         ThrowUtils.throwIf(questionBankquestion == null, ErrorCode.NOT_FOUND_ERROR);
+        requirePublicQuestion(questionBankquestion.getQuestionId());
         // 获取封装类
         return ResultUtils.success(questionBankQuestionService.getQuestionBankQuestionVO(questionBankquestion, request));
     }
@@ -168,7 +178,8 @@ public class QuestionBankQuestionController {
         ThrowUtils.throwIf(size > 20, ErrorCode.PARAMS_ERROR);
         // 查询数据库
         Page<QuestionBankQuestion> questionBankquestionPage = questionBankQuestionService.page(new Page<>(current, size),
-                questionBankQuestionService.getQueryWrapper(questionBankquestionQueryRequest));
+                questionBankQuestionService.getQueryWrapper(questionBankquestionQueryRequest)
+                        .inSql("questionId", "SELECT id FROM question WHERE reviewStatus = 'APPROVED' AND isDelete = 0"));
         // 获取封装类
         return ResultUtils.success(questionBankQuestionService.getQuestionBankQuestionVOPage(questionBankquestionPage, request));
     }
@@ -193,7 +204,8 @@ public class QuestionBankQuestionController {
         ThrowUtils.throwIf(size > 20, ErrorCode.PARAMS_ERROR);
         // 查询数据库
         Page<QuestionBankQuestion> questionBankquestionPage = questionBankQuestionService.page(new Page<>(current, size),
-                questionBankQuestionService.getQueryWrapper(questionBankquestionQueryRequest));
+                questionBankQuestionService.getQueryWrapper(questionBankquestionQueryRequest)
+                        .inSql("questionId", "SELECT id FROM question WHERE reviewStatus = 'APPROVED' AND isDelete = 0"));
         // 获取封装类
         return ResultUtils.success(questionBankQuestionService.getQuestionBankQuestionVOPage(questionBankquestionPage, request));
     }

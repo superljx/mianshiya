@@ -69,6 +69,11 @@ public class QuestionEsDTO implements Serializable {
      */
     private Integer isDelete;
 
+    @Field(type = FieldType.Keyword)
+    private String reviewStatus;
+
+    private Long contentVersion;
+
     private static final long serialVersionUID = 1L;
 
     /**

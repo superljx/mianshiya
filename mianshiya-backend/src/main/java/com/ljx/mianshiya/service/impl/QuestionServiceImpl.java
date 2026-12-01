@@ -212,11 +212,22 @@ public class QuestionServiceImpl extends ServiceImpl<QuestionMapper, Question> i
 
     @Override
     public Page<Question> listQuestionByPage(QuestionQueryRequest questionQueryRequest) {
+        return listQuestionByPage(questionQueryRequest, false);
+    }
+
+    @Override
+    public Page<Question> listPublicQuestionByPage(QuestionQueryRequest questionQueryRequest) {
+        return listQuestionByPage(questionQueryRequest, true);
+    }
+
+    private Page<Question> listQuestionByPage(QuestionQueryRequest questionQueryRequest, boolean publicOnly) {
+        ThrowUtils.throwIf(questionQueryRequest == null, ErrorCode.PARAMS_ERROR);
         long current = questionQueryRequest.getCurrent();
         long pageSize = questionQueryRequest.getPageSize();
         ThrowUtils.throwIf(current < 1 || pageSize < 1, ErrorCode.PARAMS_ERROR);
 
         QueryWrapper<Question> queryWrapper = this.getQueryWrapper(questionQueryRequest);
+        queryWrapper.eq(publicOnly, "reviewStatus", "APPROVED");
         Long questionBankId = questionQueryRequest.getQuestionBankId();
 
         // 要根据题库 id 查询题目
@@ -301,8 +312,20 @@ public class QuestionServiceImpl extends ServiceImpl<QuestionMapper, Question> i
         String sortField = questionQueryRequest.getSortField();
         String sortOrder = questionQueryRequest.getSortOrder();
 
+        // 历史 ES 没有审核字段：先用 DB 的已批准 ID 约束检索，而不是信任旧文档。
+        // 限制 terms 大小及 ES result window，超出时整次请求走 DB，不能事后过滤伪分页。
+        List<Question> approved = list(new QueryWrapper<Question>().select("id")
+                .eq("reviewStatus", "APPROVED").last("LIMIT 1001"));
+        if (approved.size() > 1000 || (long) (current + 1) * pageSize > 10000) {
+            return searchFromDatabase(questionQueryRequest);
+        }
+        if (approved.isEmpty()) {
+            return new Page<>(current + 1, pageSize, 0);
+        }
+        Set<Long> approvedIds = approved.stream().map(Question::getId).collect(Collectors.toSet());
         // 构造查询条件
         BoolQueryBuilder boolQueryBuilder = QueryBuilders.boolQuery();
+        boolQueryBuilder.filter(QueryBuilders.termsQuery("id", approvedIds));
         // 过滤
         boolQueryBuilder.filter(QueryBuilders.termQuery("isDelete", 0));
         if (id != null) {
@@ -358,20 +381,28 @@ public class QuestionServiceImpl extends ServiceImpl<QuestionMapper, Question> i
         // 构造查询
         NativeSearchQuery searchQuery = new NativeSearchQueryBuilder()
                 .withQuery(boolQueryBuilder)
+                .withTrackTotalHits(true)
                 .withPageable(pageRequest)
                 .withSorts(sortBuilder)
                 .build();
         SearchHits<QuestionEsDTO> searchHits = elasticsearchRestTemplate.search(searchQuery, QuestionEsDTO.class);
-        // 复用 MySQL 的分页对象，封装返回结果
-        Page<Question> page = new Page<>(current + 1, pageSize, searchHits.getTotalHits());
-        List<Question> resourceList = new ArrayList<>();
-        if (searchHits.hasSearchHits()) {
-            List<SearchHit<QuestionEsDTO>> searchHitList = searchHits.getSearchHits();
-            for (SearchHit<QuestionEsDTO> questionEsDTOSearchHit : searchHitList) {
-                resourceList.add(QuestionEsDTO.dtoToObj(questionEsDTOSearchHit.getContent()));
-            }
+        // 查询期间撤审/删除会影响所有页的总数；发现可见集合变化后整次重查 DB。
+        Set<Long> stillApproved = list(new QueryWrapper<Question>().select("id")
+                .eq("reviewStatus", "APPROVED").in("id", approvedIds)).stream()
+                .map(Question::getId).collect(Collectors.toSet());
+        if (!stillApproved.equals(approvedIds)) {
+            return searchFromDatabase(questionQueryRequest);
         }
-        page.setRecords(resourceList);
+        List<Long> hitIds = searchHits.getSearchHits().stream()
+                .map(hit -> hit.getContent().getId()).collect(Collectors.toList());
+        Map<Long, Question> currentQuestions = hitIds.isEmpty() ? java.util.Collections.emptyMap()
+                : list(new QueryWrapper<Question>().eq("reviewStatus", "APPROVED").in("id", hitIds))
+                .stream().collect(Collectors.toMap(Question::getId, question -> question));
+        if (currentQuestions.size() != hitIds.size()) {
+            return searchFromDatabase(questionQueryRequest);
+        }
+        Page<Question> page = new Page<>(current + 1, pageSize, searchHits.getTotalHits());
+        page.setRecords(hitIds.stream().map(currentQuestions::get).collect(Collectors.toList()));
         return page;
     }
 
@@ -390,6 +421,7 @@ public class QuestionServiceImpl extends ServiceImpl<QuestionMapper, Question> i
             databaseRequest.setSortOrder("descend");
         }
         QueryWrapper<Question> wrapper = getQueryWrapper(databaseRequest);
+        wrapper.eq("reviewStatus", "APPROVED");
         if (StringUtils.isNotBlank(request.getSearchText())) {
             String text = request.getSearchText().trim();
             wrapper.and(query -> query.like("title", text).or().like("content", text).or().like("answer", text));

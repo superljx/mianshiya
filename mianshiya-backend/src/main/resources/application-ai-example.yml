@@ -1,0 +1,76 @@
+# 本文件仅为配置样例，不由默认application.yml自动加载。
+# 使用--spring.profiles.include=ai-example加载，并保留现有dev/prod环境配置。
+# 启用前：执行并核对增量迁移、安装SDK依赖并运行测试、确认提供商授权/价格/外传范围。
+# 填写真实HTTPS endpoint、精确允许列表、模型名和价格后，通过环境配置显式打开两个开关。
+# 密钥只放后端环境变量AI_PRIMARY_API_KEY/AI_BACKUP_API_KEY；禁止写入配置或前端。
+ai:
+  enabled: true
+  worker-enabled: true # 显式设true才消费队列；会执行已有积压任务并产生费用。
+  outbox-enabled: false
+  fallback-enabled: false
+  primary-provider: primary
+  fallback-provider: backup
+  max-count: 50
+  batch-size: 5 # 同任务QUESTION合批，最多10题；已有暂存输出的项不再调用。
+  max-attempts: 3
+  worker-concurrency: 2 # 有界线程池；提供商RPM/TPM当前按单进程保护。
+  lease-seconds: 180
+  worker-delay-ms: 1000
+  outbox-delay-ms: 2000
+  prompt-version: v1 # 当前只支持v1，任务快照版本必须一致；未知版本拒绝执行。
+
+  # 所有预算和每百万token价格必须使用同一种供应商计价币种。
+  # 固定扣额是保守预留，不等于已知实际费用；未知usage/超时不自动退款。
+  # 每次真实provider调用（含备用）均单独扣额。
+  # 单次扣额必须覆盖(max-input-tokens+1024)*输入价/100万+max-output-tokens*输出价/100万。
+  reservation-per-item: 1.00
+  daily-budget: 100.00
+  admin-daily-budget: 50.00
+  task-budget: 1.00 # 预留字段不生效；实际任务上限=item数*单次扣额*max-attempts*主备系数。
+  answer-cache-enabled: false
+  answer-cache-ttl-seconds: 3600
+  answer-cache-max-entries: 1000
+  retention-enabled: false # 仅成功/取消终态快照分批脱敏，不清正在执行/可重试任务。
+  snapshot-retention-days: 30
+  call-log-purge-enabled: false # 默认保留审计，启用前完成费用汇总/备份。
+  call-log-retention-days: 90
+  monitor:
+    interval-ms: 60000
+    max-wait-seconds: 600
+    failure-threshold: 5
+
+  providers:
+    primary:
+      # 空值故意使直接启用失败；不得改成接受管理员提交的任意URL。
+      endpoint: ${AI_PRIMARY_ENDPOINT:}
+      allowed-endpoints:
+        - ${AI_PRIMARY_ENDPOINT:}
+      api-key-env: AI_PRIMARY_API_KEY
+      model: ${AI_PRIMARY_MODEL:}
+      timeout-seconds: 60
+      max-input-tokens: 12000
+      max-output-tokens: 3000
+      concurrency: 2
+      rpm: 20
+      tpm: 100000
+      # 无价格默认值，必须核实真实模型价格；SDK最低兼容要求见pom依赖。
+      input-price-per-million: ${AI_PRIMARY_INPUT_PRICE:}
+      output-price-per-million: ${AI_PRIMARY_OUTPUT_PRICE:}
+      price-version: ${AI_PRIMARY_PRICE_VERSION:}
+    backup:
+      endpoint: ${AI_BACKUP_ENDPOINT:}
+      allowed-endpoints:
+        - ${AI_BACKUP_ENDPOINT:}
+      api-key-env: AI_BACKUP_API_KEY
+      model: ${AI_BACKUP_MODEL:}
+      timeout-seconds: 60
+      max-input-tokens: 12000
+      max-output-tokens: 3000
+      concurrency: 2
+      rpm: 20
+      tpm: 100000
+      input-price-per-million: ${AI_BACKUP_INPUT_PRICE:}
+      output-price-per-million: ${AI_BACKUP_OUTPUT_PRICE:}
+      price-version: ${AI_BACKUP_PRICE_VERSION:}
+# provider并发/RPM/TPM保护目前只在单进程生效；多副本需另加共享限流。
+# OutputValidator不是XSS净化器；公开Markdown仍须禁用HTML并使用链接协议白名单。

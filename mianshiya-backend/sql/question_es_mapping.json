@@ -44,6 +44,12 @@ PUT /question_v1
         "type": "date",
         "format": "yyyy-MM-dd HH:mm:ss"
       },
+      "reviewStatus": {
+        "type": "keyword"
+      },
+      "contentVersion": {
+        "type": "long"
+      },
       "isDelete": {
         "type": "keyword"
       }

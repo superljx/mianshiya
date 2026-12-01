@@ -17,8 +17,18 @@
     <name>mianshiya-backend</name>
     <properties>
         <java.version>1.8</java.version>
+        <!-- 支持使用JDK21运行Maven，仍保持Java8源码目标。 -->
+        <lombok.version>1.18.36</lombok.version>
+        <jackson-bom.version>2.13.5</jackson-bom.version>
+        <kotlin.version>1.8.22</kotlin.version>
+        <okhttp.version>4.12.0</okhttp.version>
     </properties>
     <dependencies>
+        <dependency>
+            <groupId>com.openai</groupId>
+            <artifactId>openai-java</artifactId>
+            <version>4.0.0</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-freemarker</artifactId>

@@ -56,6 +56,8 @@ public class QuestionController {
     private QuestionBankQuestionService questionBankQuestionService;
     @Resource
     private CounterManager counterManager;
+    @Resource
+    private com.ljx.mianshiya.ai.QuestionVersionGuard questionVersionGuard;
 
     // region 增删改查
 
@@ -81,6 +83,9 @@ public class QuestionController {
 
         User loginUser = userService.getLoginUser(request);
         question.setUserId(loginUser.getId());
+        question.setSourceType("MANUAL");
+        question.setReviewStatus("APPROVED");
+        question.setContentVersion(1L);
         // 写入数据库
         boolean result = questionService.save(question);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
@@ -145,7 +150,7 @@ public class QuestionController {
      */
     @PostMapping("/update")
     @SaCheckRole(UserConstant.ADMIN_ROLE)
-    public BaseResponse<Boolean> updateQuestion(@RequestBody QuestionUpdateRequest questionUpdateRequest) {
+    public BaseResponse<Boolean> updateQuestion(@RequestBody QuestionUpdateRequest questionUpdateRequest, HttpServletRequest request) {
         if (questionUpdateRequest == null || questionUpdateRequest.getId() <= 0) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
@@ -161,7 +166,8 @@ public class QuestionController {
         Question oldQuestion = questionService.getById(id);
         ThrowUtils.throwIf(oldQuestion == null, ErrorCode.NOT_FOUND_ERROR);
         // 操作数据库
-        boolean result = questionService.updateById(question);
+        boolean result = questionVersionGuard.updateManual(question,
+                userService.getLoginUser(request).getId(), oldQuestion.getContentVersion());
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
         return ResultUtils.success(true);
     }
@@ -179,18 +185,11 @@ public class QuestionController {
         User user = userService.getLoginUser(request);
         crawlerDetect(user.getId());
 
+        // 审核状态与正文始终回源，不能让撤审后的热点缓存继续公开旧题目。
         String key = "question_detail_" + id;
-        // 判断是否为热点key
-        if (JdHotKeyStore.isHotKey(key)) {
-            Object cachedQuestionVO = JdHotKeyStore.get(key);
-            if (cachedQuestionVO != null) {
-                return ResultUtils.success((QuestionVO) cachedQuestionVO);
-            }
-        }
-
-        // 查询数据库
         Question question = questionService.getById(id);
-        ThrowUtils.throwIf(question == null, ErrorCode.NOT_FOUND_ERROR);
+        ThrowUtils.throwIf(question == null || !"APPROVED".equals(question.getReviewStatus()),
+                ErrorCode.NOT_FOUND_ERROR);
         QuestionVO questionVO = questionService.getQuestionVO(question, request);
         // 设置热点key-value
         JdHotKeyStore.smartSet(key, questionVO);
@@ -262,7 +261,7 @@ public class QuestionController {
         // 限制爬虫
         ThrowUtils.throwIf(size > 20, ErrorCode.PARAMS_ERROR);
         // 查询数据库
-        Page<Question> questionPage = questionService.listQuestionByPage(questionQueryRequest);
+        Page<Question> questionPage = questionService.listPublicQuestionByPage(questionQueryRequest);
         // 获取封装类
         return ResultUtils.success(questionService.getQuestionVOPage(questionPage, request));
     }
@@ -277,7 +276,7 @@ public class QuestionController {
             entry = SphU.entry("listQuestionVOByPage", EntryType.IN, 1, remoteAddr);
             // 被保护的业务逻辑
             // 查询数据库
-            Page<Question> questionPage = questionService.listQuestionByPage(questionQueryRequest);
+            Page<Question> questionPage = questionService.listPublicQuestionByPage(questionQueryRequest);
             // 获取封装类
             return ResultUtils.success(questionService.getQuestionVOPage(questionPage, request));
         } catch (BlockException ex) {
@@ -324,7 +323,7 @@ public class QuestionController {
         // 限制爬虫
         ThrowUtils.throwIf(size > 20, ErrorCode.PARAMS_ERROR);
         // 查询数据库
-        Page<Question> questionPage = questionService.listQuestionByPage(questionQueryRequest);
+        Page<Question> questionPage = questionService.listPublicQuestionByPage(questionQueryRequest);
         // 获取封装类
         return ResultUtils.success(questionService.getQuestionVOPage(questionPage, request));
     }
@@ -358,7 +357,8 @@ public class QuestionController {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
         }
         // 操作数据库
-        boolean result = questionService.updateById(question);
+        boolean result = questionVersionGuard.updateManual(question,
+                userService.getLoginUser(request).getId(), oldQuestion.getContentVersion());
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
         return ResultUtils.success(true);
     }
