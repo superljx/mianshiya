@@ -49,6 +49,22 @@ public class AiManager {
 
     public boolean isAvailable() { return config.isEnabled() && valid; }
 
+    public java.util.Map<String,Object> interviewRouteSnapshot() {
+        java.util.Map<String,Object> route = new java.util.LinkedHashMap<>();
+        AiConfig.Provider provider = config.getProviders().get(config.getPrimaryProvider());
+        route.put("provider", config.getPrimaryProvider());
+        route.put("model", provider == null ? null : provider.getModel());
+        route.put("pricingVersion", provider == null ? null : provider.getPriceVersion());
+        route.put("currency", "CNY");
+        if (provider != null) {
+            route.put("maxInputTokens", provider.getMaxInputTokens());
+            route.put("maxOutputTokens", provider.getMaxOutputTokens());
+            route.put("inputPricePerMillion", provider.getInputPricePerMillion());
+            route.put("outputPricePerMillion", provider.getOutputPricePerMillion());
+        }
+        return route;
+    }
+
     public AiResult generate(String scene, String systemPrompt, String userPrompt) {
         if (!config.isEnabled()) throw new AiCallException("AI_DISABLED", false, null);
         if (!valid) throw new AiCallException("AI_CONFIG_ERROR", false, null);
@@ -61,11 +77,26 @@ public class AiManager {
         }
     }
 
+    public AiResult generateMessages(String scene, java.util.List<AiMessage> messages) {
+        if (!isAvailable()) throw new AiCallException("AI_UNAVAILABLE", false, null);
+        if (messages == null || messages.isEmpty()) throw new AiCallException("INVALID_INPUT", false, null);
+        for (AiMessage m : messages) if (m == null || m.getContent() == null
+                || !java.util.Arrays.asList("system", "user", "assistant").contains(m.getRole()))
+            throw new AiCallException("INVALID_INPUT", false, null);
+        // 面试不隐式切备；每次真实调用必须独立审计并占用共享预算。
+        return call(scene, config.getPrimaryProvider(), "", "", messages);
+    }
+
     private AiResult call(String scene, String provider, String system, String user) {
+        return call(scene, provider, system, user, null);
+    }
+
+    private AiResult call(String scene, String provider, String system, String user, java.util.List<AiMessage> messages) {
         AiConfig.Provider p = config.getProviders().get(provider);
         if (system == null || user == null) throw new AiCallException("INVALID_INPUT", false, null);
         // UTF-8字节数是偏保守的输入token上界，不冒充模型精确tokenizer。
         long upperBound = (long) system.getBytes(java.nio.charset.StandardCharsets.UTF_8).length + user.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        if (messages != null) for (AiMessage m : messages) upperBound += 16L + m.getContent().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
         if (upperBound > p.getMaxInputTokens()) throw new AiCallException("INPUT_TOO_LONG", false, null);
         long total = upperBound + 1024L + p.getMaxOutputTokens();
         if (total > Integer.MAX_VALUE) throw new AiCallException("INPUT_TOO_LONG", false, null);
@@ -83,9 +114,16 @@ public class AiManager {
                 throw e;
             } catch (RuntimeException e) { throw new AiCallException("AI_PRECALL_GUARD_FAILED", false, null); }
             started = true;
-            result = adapter.generate(provider, p, system, user);
+            result = messages == null ? adapter.generate(provider, p, system, user) : adapter.generateMessages(provider, p, messages);
             if (!"stop".equals(result.getFinishReason())) {
-                throw new AiCallException("content_filter".equals(result.getFinishReason()) ? "CONTENT_REFUSED" : "OUTPUT_TRUNCATED", !"content_filter".equals(result.getFinishReason()), null);
+                // 仅length明确表示输出额度耗尽；其他结束原因不能误诊为截断。
+                String finish = result.getFinishReason();
+                String safeFinish = finish != null && finish.matches("[A-Za-z_]{1,40}") ? finish : "unknown";
+                log.warn("AI_OUTPUT_INCOMPLETE scene={} provider={} finishReason={} inputTokens={} outputTokens={} maxOutputTokens={}",
+                        scene, provider, safeFinish, result.getInputTokens(), result.getOutputTokens(), p.getMaxOutputTokens());
+                String code = "length".equals(finish) ? "OUTPUT_TRUNCATED"
+                        : "content_filter".equals(finish) ? "CONTENT_REFUSED" : "UNEXPECTED_FINISH_REASON";
+                throw new AiCallException(code, "length".equals(finish), null);
             }
             log.info("AI调用完成 provider={} latencyMs={} inputTokens={} outputTokens={}", provider, result.getLatencyMs(), result.getInputTokens(), result.getOutputTokens());
             return result;

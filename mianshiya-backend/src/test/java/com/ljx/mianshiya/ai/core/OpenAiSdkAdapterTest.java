@@ -21,6 +21,20 @@ class OpenAiSdkAdapterTest {
         }
     }
 
+    @Test void multiMessagesPreserveRoleOrder() {
+        AiConfig.Provider config = new AiConfig.Provider();
+        config.setEndpoint("https://api.openai.com/v1"); config.setModel("test"); config.setMaxOutputTokens(100);
+        ChatCompletionCreateParams params = OpenAiSdkAdapter.buildParams(config, java.util.Arrays.asList(
+                AiMessage.system("规则"), AiMessage.user("开始"), AiMessage.assistant("第一问"), AiMessage.user("回答")));
+        assertEquals(4, params.messages().size());
+        assertTrue(params.messages().get(0).isSystem());
+        assertTrue(params.messages().get(1).isUser());
+        assertTrue(params.messages().get(2).isAssistant());
+        assertTrue(params.messages().get(3).isUser());
+        assertThrows(AiCallException.class, () -> OpenAiSdkAdapter.buildParams(config,
+                java.util.Collections.singletonList(new AiMessage("tool", "不允许角色"))));
+    }
+
     private ChatCompletionCreateParams params(String endpoint) {
         AiConfig.Provider config = new AiConfig.Provider();
         config.setEndpoint(endpoint);

@@ -178,16 +178,20 @@ public class GenerationWorker {
             private long callId;
             public void before(String provider, String model, BigDecimal worstCost) {
                 for (Map<String,Object> claimed : batch) store.authorizeCall(AiTaskStore.number(claimed,"id"), AiTaskStore.number(claimed,"version"), owner, lease());
-                budget.reserve(task, worstCost);
+                budget.check(AiTaskStore.number(task, "adminId"));
                 callId = startCall(task, item, prompt, provider, model);
             }
             public void after(String provider, AiResult result, AiCallException error) {
-                String code = error == null ? null : error.getCode();
-                jdbc.update("UPDATE ai_call_log SET status=?,providerRequestId=?,latencyMs=?,inputTokens=?,outputTokens=?,estimatedCost=?,errorCode=?,errorMessage=? WHERE id=?",
-                        error == null ? "SUCCESS" : "FAILED", result == null ? null : result.getRequestId(), result == null ? 0 : result.getLatencyMs(),
-                        result == null ? null : result.getInputTokens(), result == null ? null : result.getOutputTokens(), result == null ? null : result.getEstimatedCost(),
-                        code, error == null ? null : "模型调用失败，请检查安全运维日志", callId);
-                jdbc.update("UPDATE ai_generation_task SET estimatedCost=(SELECT COALESCE(SUM(estimatedCost),0) FROM ai_call_log WHERE taskId=?) WHERE id=?", task.get("id"), task.get("id"));
+                try {
+                    budget.settle(AiTaskStore.number(task, "adminId"), Long.toString(callId), result);
+                } finally {
+                    String code = error == null ? null : error.getCode();
+                    jdbc.update("UPDATE ai_call_log SET status=?,providerRequestId=?,latencyMs=?,inputTokens=?,outputTokens=?,estimatedCost=?,errorCode=?,errorMessage=? WHERE id=?",
+                            error == null ? "SUCCESS" : "FAILED", result == null ? null : result.getRequestId(), result == null ? 0 : result.getLatencyMs(),
+                            result == null ? null : result.getInputTokens(), result == null ? null : result.getOutputTokens(), result == null ? null : result.getEstimatedCost(),
+                            code, error == null ? null : "模型调用失败，请检查安全运维日志", callId);
+                    jdbc.update("UPDATE ai_generation_task SET estimatedCost=(SELECT COALESCE(SUM(estimatedCost),0) FROM ai_call_log WHERE taskId=?) WHERE id=?", task.get("id"), task.get("id"));
+                }
             }
         };
     }

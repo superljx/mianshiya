@@ -21,12 +21,20 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 @Component
 @Slf4j
 public class LogInterceptor {
+    public static boolean isInterviewPolling(String method, String uri) {
+        return uri != null && uri.matches("(?:/api)?/ai/interviews/[^/]+(?:/(?:messages|report|jobs/[^/]+|heartbeat))?/?")
+                && ("GET".equals(method) || ("POST".equals(method) && uri.endsWith("/heartbeat")));
+    }
 
     /**
      * 执行拦截
      */
     @Around("execution(* com.ljx.mianshiya.controller.*.*(..))")
     public Object doInterceptor(ProceedingJoinPoint point) throws Throwable {
+        // 高频面试查询和心跳不记录请求起止日志；异常仍由统一异常处理器记录。
+        RequestAttributes attributes = RequestContextHolder.currentRequestAttributes();
+        HttpServletRequest request = ((ServletRequestAttributes) attributes).getRequest();
+        if (isInterviewPolling(request.getMethod(), request.getRequestURI())) return point.proceed();
         // 计时
         StopWatch stopWatch = new StopWatch();
         stopWatch.start();
@@ -38,7 +46,7 @@ public class LogInterceptor {
         String url = httpServletRequest.getRequestURI();
         // 获取请求参数
         Object[] args = point.getArgs();
-        String reqParam = "[" + StringUtils.join(args, ", ") + "]";
+        String reqParam = url.contains("/ai/interviews") ? "[面试参数已隐藏]" : "[" + StringUtils.join(args, ", ") + "]";
         // 输出请求日志
         log.info("request start，id: {}, path: {}, ip: {}, params: {}", requestId, url,
                 httpServletRequest.getRemoteHost(), reqParam);

@@ -4,6 +4,11 @@
 # 填写真实HTTPS endpoint、精确允许列表、模型名和价格后，通过环境配置显式打开两个开关。
 # 密钥只放后端环境变量AI_PRIMARY_API_KEY/AI_BACKUP_API_KEY；禁止写入配置或前端。
 ai:
+  interview:
+    enabled: true
+    worker-enabled: true
+    paid-calls-enabled: true
+    max-attempts: 5 # 单作业总尝试次数（含首次），1..20；人工重试不清零，仍受预算限制。
   enabled: true
   worker-enabled: true # 显式设true才消费队列；会执行已有积压任务并产生费用。
   outbox-enabled: false
@@ -19,14 +24,14 @@ ai:
   outbox-delay-ms: 2000
   prompt-version: v1 # 当前只支持v1，任务快照版本必须一致；未知版本拒绝执行。
 
-  # 所有预算和每百万token价格必须使用同一种供应商计价币种。
-  # 固定扣额是保守预留，不等于已知实际费用；未知usage/超时不自动退款。
-  # 每次真实provider调用（含备用）均单独扣额。
-  # 单次扣额必须覆盖(max-input-tokens+1024)*输入价/100万+max-output-tokens*输出价/100万。
+  # 临时用户积分账本；余额不按天重置。admin无限积分，不检查或扣减。
+  # 请求前余额<=0拦截；返回后按(inputTokens+outputTokens)*points-per-token扣减，可为负。
+  # 缺失usage不估算，保留审计待核对。Redis应启用持久化，不应当作可随时清空的缓存。
+  credits:
+    initial-points: 10000
+    points-per-token: 1
+  # 旧预留字段仅保留数据库/任务快照兼容，不再作为调用准入或扣费依据。
   reservation-per-item: 1.00
-  daily-budget: 100.00
-  admin-daily-budget: 50.00
-  task-budget: 1.00 # 预留字段不生效；实际任务上限=item数*单次扣额*max-attempts*主备系数。
   answer-cache-enabled: false
   answer-cache-ttl-seconds: 3600
   answer-cache-max-entries: 1000
@@ -49,7 +54,7 @@ ai:
       model: ${AI_PRIMARY_MODEL:}
       timeout-seconds: 60
       max-input-tokens: 12000
-      max-output-tokens: 3000
+      max-output-tokens: 30000
       concurrency: 2
       rpm: 20
       tpm: 100000
@@ -65,7 +70,7 @@ ai:
       model: ${AI_BACKUP_MODEL:}
       timeout-seconds: 60
       max-input-tokens: 12000
-      max-output-tokens: 3000
+      max-output-tokens: 30000
       concurrency: 2
       rpm: 20
       tpm: 100000

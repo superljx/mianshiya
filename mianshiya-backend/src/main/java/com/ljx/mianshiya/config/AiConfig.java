@@ -32,7 +32,7 @@ public class AiConfig {
         private String model;
         private int timeoutSeconds = 60;
         private int maxInputTokens = 12000;
-        private int maxOutputTokens = 3000;
+        private int maxOutputTokens = 30000;
         private int concurrency = 2;
         private int rpm = 20;
         private int tpm = 100000;
